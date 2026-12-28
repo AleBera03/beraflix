@@ -1,3 +1,3 @@
 # Todo
 
-- add tutorial README
+- [x] add tutorial README

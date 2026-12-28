@@ -118,7 +118,7 @@ services:
       - PUID=${PUID}
       - PGID=${PGID}
       - JELLYFIN_PublishedServerUrl=http://${HOST_IP}:8096/ 
-      - TZ=${TIMEZONE}
+      - ${TIMEZONE}
       - NVIDIA_VISIBLE_DEVICES=all
     volumes:
       - ./jellyfin/config:/config
@@ -145,9 +145,9 @@ services:
       - 9696:9696 # Prowlarr
       - 6767:6767 # Bazarr
       - 8686:8686 # Lidarr
-      - 8080:8080 # WebUI di QBittorrent
+      - 8080:8080 # WebUI QBittorrent
     cap_add:
-      - ALL
+      - NET_ADMIN
     environment:
       - LOC=${VPN_ZONE}
       - USER=${VPN_USER}
@@ -156,7 +156,7 @@ services:
       - RECONNECT=1
       - PORT_FORWARDING=1
       - PORT_PERSIST=1
-      - FIREWALL=0
+      - FIREWALL=1
     sysctls:
       - net.ipv4.conf.all.src_valid_mark=1
       # May as well disable ipv6. Should be blocked anyway.
@@ -191,7 +191,7 @@ services:
     container_name: qbt-port-helper
     environment:
       - USER=${QBT_USER:-admin}
-      - PASSWORD=${QBT_PSW:-adminadmin}
+      - PASSWORD=${QBT_PSW:?set QBT_PSW in .env}
     volumes: 
       - ./pia/pia-shared:/pia-shared:ro
     network_mode: "service:vpn"
@@ -209,7 +209,7 @@ services:
       - LOG_FILE=${LOG_FILE:-none}
       - LOG_HTML=${LOG_HTML:-false}
       - CAPTCHA_SOLVER=${CAPTCHA_SOLVER:-none}
-      - TZ=${TIMEZONE}
+      - ${TIMEZONE}
     depends_on:
       vpn:
         condition: service_healthy
