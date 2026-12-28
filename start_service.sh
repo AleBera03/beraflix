@@ -1,35 +1,38 @@
 #!/bin/bash
 
 set -euo pipefail
+cd "$(dirname "$0")"
+
+if [ ! -f .env ]; then
+  echo "Missing .env: copy .env.example to .env and edit it first" >&2
+  exit 1
+fi
 source .env
-# cd "$(dirname "$0")"
 
-mkdir -p $MEDIA_PATH/arr/data/torrents/{tv,movies,music,books}
-mkdir -p $MEDIA_PATH/arr/data/media/{tv,movies,music,books}
+mkdir -p "$MEDIA_PATH"/arr/data/{torrents,media}/{tv,movies,music,books}
+mkdir -p "$MEDIA_PATH"/arr/data/downloads/auto_extract
 
-get_env() {
-  grep -E "^$1=" ".env" | tail -n1 | cut -d= -f2- || true
-}
-
-# write/update a variable from .env
+# write/update a variable in .env
 set_env() {
   local key="$1" value="$2"
-  if grep -qE "^${key}=" ".env"; then
-    sed -i "s|^${key}=.*|${key}=${value}|" ".env"
+  if grep -q "^${key}=" .env; then
+    sed -i "s|^${key}=.*|${key}=${value}|" .env
   else
-    echo "${key}=${value}" >> ".env"
+    # start on a new line even if the file does not end with one
+    [ -z "$(tail -c 1 .env)" ] || echo >> .env
+    echo "${key}=${value}" >> .env
   fi
 }
 
 key_from_config() {
   local file="$1"
   [ -f "$file" ] || return 0
-  grep -oP '(?<=<ApiKey>)[^<]+' "$file" | head -n1 || true
+  sed -n 's:.*<ApiKey>\([^<]*\)</ApiKey>.*:\1:p' "$file" | head -n 1
 }
 
 ensure_key() {
-  local name="$1"            
-  local config_xml="$2"      # host past of config.xml
+  local name="$1"
+  local config_xml="$2"      # host path of config.xml
   local var="${name}_API_KEY"
 
   local existing
@@ -45,4 +48,4 @@ ensure_key SONARR ./sonarr/config/config.xml
 ensure_key RADARR ./radarr/config/config.xml
 
 echo "Starting services ..."
-docker compose up -d
+docker compose up -d --build

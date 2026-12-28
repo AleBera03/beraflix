@@ -8,7 +8,7 @@ services:
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
-      - ${TIMEZONE}
+      - TZ=${TZ:?set TZ in .env}
       - RADARR__AUTH__APIKEY=${RADARR_API_KEY}
     volumes:
       - ./radarr/config:/config
@@ -26,7 +26,7 @@ services:
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
-      - ${TIMEZONE}
+      - TZ=${TZ:?set TZ in .env}
       - SONARR__AUTH__APIKEY=${SONARR_API_KEY}
     volumes:
       - ./sonarr/config:/config
@@ -44,7 +44,7 @@ services:
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
-      - TZ=Etc/UTC
+      - TZ=${TZ:?set TZ in .env}
     volumes:
       - ./prowlarr/config:/config
     depends_on:
@@ -60,7 +60,7 @@ services:
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
-      - ${TIMEZONE}
+      - TZ=${TZ:?set TZ in .env}
     volumes:
       - ./bazarr/config:/config
       - ${MEDIA_PATH}/arr/data:/data
@@ -77,7 +77,7 @@ services:
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
-      - TZ=Etc/UTC
+      - TZ=${TZ:?set TZ in .env}
     volumes:
       - ./lidarr/config:/config
       - ${MEDIA_PATH}/arr/data:/data
@@ -94,6 +94,7 @@ services:
     volumes:
       - ${MEDIA_PATH}/arr/data:/data
     environment:
+      - TZ=${TZ:?set TZ in .env}
       - UN_SONARR_0_URL=http://localhost:8989
       - UN_SONARR_0_API_KEY=${SONARR_API_KEY}
       - UN_SONARR_0_PATHS_0=/data/torrents
@@ -118,14 +119,12 @@ services:
       - PUID=${PUID}
       - PGID=${PGID}
       - JELLYFIN_PublishedServerUrl=http://${HOST_IP}:8096/ 
-      - ${TIMEZONE}
-      - NVIDIA_VISIBLE_DEVICES=all
+      - TZ=${TZ:?set TZ in .env}
     volumes:
       - ./jellyfin/config:/config
       - ./jellyfin/cache:/cache
       - ${MEDIA_PATH}/arr/data/media:/media:ro
     network_mode: host
-    runtime: nvidia
     restart: unless-stopped
 
   # VPN PIA
@@ -174,7 +173,7 @@ services:
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
-      - ${TIMEZONE}
+      - TZ=${TZ:?set TZ in .env}
       - WEBUI_PORT=8080
     volumes:
       - ./qbittorrent/config:/config
@@ -191,7 +190,7 @@ services:
     container_name: qbt-port-helper
     environment:
       - USER=${QBT_USER:-admin}
-      - PASSWORD=${QBT_PSW:?set QBT_PSW in .env}
+      - PASSWORD=${QBT_PSW?set QBT_PSW in .env}
     volumes: 
       - ./pia/pia-shared:/pia-shared:ro
     network_mode: "service:vpn"
@@ -209,12 +208,8 @@ services:
       - LOG_FILE=${LOG_FILE:-none}
       - LOG_HTML=${LOG_HTML:-false}
       - CAPTCHA_SOLVER=${CAPTCHA_SOLVER:-none}
-      - ${TIMEZONE}
+      - TZ=${TZ:?set TZ in .env}
     depends_on:
       vpn:
         condition: service_healthy
     restart: unless-stopped
-
-volumes:
-  pia:
-  pia-shared:

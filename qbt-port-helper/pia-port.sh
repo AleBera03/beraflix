@@ -6,8 +6,8 @@ QB_URL="http://127.0.0.1:8080"
 COOKIE_FILE="/tmp/qb_cookie.txt"
 PORT_FILE="/pia-shared/port.dat"
 
-USERNAME="$1"
-PASSWORD="$2"
+# USER and PASSWORD come from the environment, to keep them out of the process list
+USERNAME="$USER"
 
 # seconds
 POLL_INTERVAL=30
@@ -34,8 +34,8 @@ qb_login() {
   local response
   response=$(curl -s -c "$COOKIE_FILE" --header "Referer: $QB_URL" \
     --data-urlencode "username=$USERNAME" \
-    --data-urlencode "password=$PASSWORD" \
-    "$QB_URL/api/v2/auth/login")
+    --data-urlencode "password@-" \
+    "$QB_URL/api/v2/auth/login" < <(printf '%s' "$PASSWORD"))
 
   if qb_session_ok; then
     return 0
@@ -69,6 +69,13 @@ qb_set_port() {
   echo "setPreferences failed (HTTP $code)"
   return 1
 }
+
+# without a password every attempt fails and qBittorrent bans the helper
+if [[ -z "$PASSWORD" ]]; then
+  echo "QBT_PSW is not set: set it in .env, then run ./start_service.sh again"
+  sleep infinity &
+  wait $!
+fi
 
 # wait for successful login
 while true

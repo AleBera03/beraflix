@@ -1,0 +1,7 @@
+# Optional: NVIDIA hardware transcoding for Jellyfin.
+# Enable it with COMPOSE_FILE in .env (see .env.example).
+services:
+  jellyfin:
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all

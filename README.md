@@ -28,9 +28,7 @@ A self-hosted media stack in a single Docker Compose file: the *arr apps, qBitto
 - Docker Engine with the Compose v2 plugin
 - An active PIA subscription
 - `openssl`, used by the start script to generate API keys
-- An NVIDIA GPU with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), for hardware transcoding in Jellyfin
-
-**No NVIDIA GPU?** Remove `runtime: nvidia` and `NVIDIA_VISIBLE_DEVICES=all` from the `jellyfin` service in `docker-compose.yml`, otherwise Jellyfin will not start.
+- Optional: an NVIDIA GPU with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), for [hardware transcoding in Jellyfin](#nvidia-hardware-transcoding)
 
 ## Getting started
 
@@ -46,28 +44,25 @@ Edit `.env`:
 
 | Variable | What to set |
 |---|---|
-| `MEDIA_PATH` | Absolute path of the folder that will hold your media, without spaces |
-| `TIMEZONE` | Your timezone, **including the `TZ=` prefix**, e.g. `TZ=Europe/Rome` |
+| `MEDIA_PATH` | Absolute path of the folder that will hold your media |
+| `TZ` | Your timezone, e.g. `Europe/Rome` |
 | `VPN_ZONE` | PIA location id, e.g. `italy` ([list them](#choosing-a-vpn-location)) |
 | `VPN_USER`, `VPN_PASS` | Your PIA credentials |
 | `LOCAL_SUBNET` | Your LAN, e.g. `192.168.1.0/24`. Only this network can reach the web UIs behind the VPN |
 | `PUID`, `PGID` | Owner of the media files (run `id` to find yours) |
 | `HOST_IP` | LAN IP address of the host |
-| `QBT_USER`, `QBT_PSW` | qBittorrent login. Leave the defaults for now, you will set them in step 3 |
-| `SONARR_API_KEY`, `RADARR_API_KEY` | Leave as they are, the start script fills them in |
+| `QBT_USER`, `QBT_PSW` | qBittorrent login. Leave `QBT_PSW` empty for now, you will set it in step 3 |
+| `SONARR_API_KEY`, `RADARR_API_KEY` | Leave empty, the start script fills them in |
 
 If a password contains `$` or other special characters, wrap it in single quotes: `VPN_PASS='pa$$word'`.
 
 ### 2. Start the stack
 
-Run these from the repository folder, replacing the path with your `MEDIA_PATH`:
-
 ```bash
-mkdir -p /your/media/path/arr/data/downloads/auto_extract
 ./start_service.sh
 ```
 
-The script creates the media folders, sets the API keys and starts the containers. Everything behind the VPN waits until the tunnel is up.
+The script creates the media folders, sets the API keys and starts the containers. Until you set a qBittorrent password, `qbt-port-helper` waits without trying to log in. Everything behind the VPN waits until the tunnel is up.
 
 ### 3. Set the qBittorrent password
 
@@ -116,7 +111,7 @@ MEDIA_PATH/arr/data/          mounted as /data in the *arr apps
 └── torrents/                 qBittorrent downloads
 ```
 
-`media/` and `torrents/` share the same mount, so the *arr apps can hardlink files instead of copying them. A torrent can keep seeding without using the disk space twice.
+`media/` and `torrents/` share the same mount, so the *arr apps can hardlink files instead of copying them. A torrent can keep seeding without using the disk space twice. Releases packed in RAR archives are the exception: the archives stay next to the imported video until you remove the torrent.
 
 The configuration of each service is stored in its own folder in the repository (`./radarr`, `./sonarr`, and so on). These folders and `.env` are ignored by git and contain credentials: include them in your backups and do not share them.
 
@@ -126,9 +121,19 @@ The configuration of each service is stored in its own folder in the repository 
 ./start_service.sh                              # start, or apply changes to .env
 docker compose down                             # stop everything
 docker compose pull && ./start_service.sh       # update the images
-git pull && docker compose up -d --build        # update this repository and rebuild the port helper
+git pull && ./start_service.sh                  # update this repository
 docker compose logs -f vpn                      # follow the logs of one service
 ```
+
+### NVIDIA hardware transcoding
+
+Uncomment this line in `.env`, then run `./start_service.sh`:
+
+```bash
+COMPOSE_FILE="docker-compose.yml:docker-compose.nvidia.yml"
+```
+
+It applies to every `docker compose` command you run in this folder. Then enable NVIDIA NVENC in Jellyfin under **Dashboard > Playback > Transcoding**.
 
 ### Choosing a VPN location
 
@@ -151,17 +156,17 @@ Your device must be in `LOCAL_SUBNET`: the firewall drops requests from other ne
 **Services behind the VPN lose their connection after the `vpn` container restarts**
 They are still attached to its old network. Recreate everything with `docker compose up -d --force-recreate`.
 
-**`required variable QBT_PSW is missing a value`**
-Set `QBT_PSW` in `.env`. The name uses an underscore, not a hyphen.
+**`required variable TZ is missing a value`** (or `QBT_PSW`)
+The variable is not in `.env`, or its name is different from the one in `.env.example`. Older versions used `TIMEZONE="TZ=Europe/Rome"`: replace it with `TZ="Europe/Rome"`.
 
 **`qbt-port-helper` logs `Login failed`**
 `QBT_USER` and `QBT_PSW` do not match the qBittorrent login. Correct them and run `./start_service.sh`. After too many failed attempts qBittorrent bans the helper for a while: `docker restart qbittorrent` clears the ban.
 
 **Jellyfin fails with `unknown or invalid runtime name: nvidia`**
-The NVIDIA Container Toolkit is missing or not configured. Install it, or remove the GPU settings as described in [Prerequisites](#prerequisites).
+The NVIDIA Container Toolkit is missing or not configured. Install it, or comment out `COMPOSE_FILE` in `.env`.
 
 **Permission errors on media files**
 `PUID` and `PGID` must match the owner of `MEDIA_PATH`. Fix the ownership with `sudo chown -R PUID:PGID MEDIA_PATH/arr`, using your own values.
 
 **Wrong time in the logs**
-Check that `TIMEZONE` includes the `TZ=` prefix. Prowlarr and Lidarr always use UTC.
+Check `TZ` in `.env`, then run `./start_service.sh`. A `TZ` variable set in your shell takes priority over the file.
