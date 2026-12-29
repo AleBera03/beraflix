@@ -17,7 +17,7 @@ A self-hosted media stack in a single Docker Compose file: the *arr apps, qBitto
 | [Bazarr](https://www.bazarr.media/) | Subtitles | `http://HOST_IP:6767` | Yes |
 | [Prowlarr](https://prowlarr.com/) | Indexer manager | `http://HOST_IP:9696` | Yes |
 | [qBittorrent](https://www.qbittorrent.org/) | Torrent client | `http://HOST_IP:8080` | Yes |
-| [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) | Cloudflare challenge proxy for Prowlarr | Internal, port 8191 | Yes |
+| [Byparr](https://github.com/ThePhaseless/Byparr) | Cloudflare challenge proxy for Prowlarr | Internal, port 8191 | Yes |
 | [Unpackerr](https://github.com/Unpackerr/unpackerr) | Extracts archived downloads | None | Yes |
 | [vpn](https://github.com/thrnz/docker-wireguard-pia) | PIA WireGuard tunnel and firewall | None | n/a |
 | `qbt-port-helper` | Copies the forwarded port into qBittorrent | None | Yes |
@@ -93,7 +93,7 @@ All the services behind the VPN share one network, so they reach each other at `
 | Sonarr | Root folder `/data/media/tv`, download client qBittorrent at `localhost:8080` |
 | Lidarr | Root folder `/data/media/music`, download client qBittorrent at `localhost:8080` |
 | Prowlarr | Apps: Prowlarr server `http://localhost:9696`, Radarr `http://localhost:7878`, Sonarr `http://localhost:8989`, Lidarr `http://localhost:8686` |
-| Prowlarr | Indexer proxy: FlareSolverr at `http://localhost:8191/` |
+| Prowlarr | Indexer proxy: type FlareSolverr (Byparr uses the same API), host `http://localhost:8191/`. Give the proxy and the indexers that need it the same tag |
 | Bazarr | Radarr at `localhost:7878`, Sonarr at `localhost:8989` |
 | Jellyfin | Libraries: `/media/movies`, `/media/tv`, `/media/music`, `/media/books` |
 
@@ -158,6 +158,9 @@ They are still attached to its old network. Recreate everything with `docker com
 
 **`required variable TZ is missing a value`** (or `QBT_PSW`)
 The variable is not in `.env`, or its name is different from the one in `.env.example`. Older versions used `TIMEZONE="TZ=Europe/Rome"`: replace it with `TZ="Europe/Rome"`.
+
+**Byparr does not start after updating from a version that used FlareSolverr**
+The old container is still running and holds port 8191. Remove it with `docker rm -f flaresolverr`, then run `docker restart byparr`. The proxy settings in Prowlarr stay the same.
 
 **`qbt-port-helper` logs `Login failed`**
 `QBT_USER` and `QBT_PSW` do not match the qBittorrent login. Correct them and run `./start_service.sh`. After too many failed attempts qBittorrent bans the helper for a while: `docker restart qbittorrent` clears the ban.
